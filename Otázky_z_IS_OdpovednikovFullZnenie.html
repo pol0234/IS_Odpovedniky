@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Master IS Test - S permanentnou históriou</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        .opt-default { background-color: #ffffff; border-color: #e2e8f0; color: #334155; cursor: pointer; }
+        .opt-default:hover { background-color: #f1f5f9; border-color: #cbd5e1; }
+        .opt-correct { background-color: #ecfdf5; border-color: #10b981; color: #065f46; box-shadow: 0 0 0 1px #10b981; pointer-events: none; }
+        .opt-wrong-user { background-color: #fff1f2; border-color: #f43f5e; color: #9f1239; box-shadow: 0 0 0 1px #f43f5e; pointer-events: none; }
+        .opt-disabled { background-color: #f1f5f9; border-color: #e2e8f0; color: #94a3b8; pointer-events: none; opacity: 0.6; }
+        .option-letter { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border-radius: 6px; font-weight: 700; font-size: 13px; margin-right: 12px; flex-shrink: 0; transition: all 0.2s; }
+        .opt-default .option-letter { background-color: #e2e8f0; color: #475569; }
+        .opt-correct .option-letter { background-color: #10b981; color: white; }
+        .opt-wrong-user .option-letter { background-color: #f43f5e; color: white; }
+        .opt-disabled .option-letter { background-color: #cbd5e1; color: #94a3b8; }
+        .nav-btn { transition: all 0.2s ease; border-bottom: 3px solid transparent; }
+        .nav-btn.active { background-color: #eff6ff; color: #2563eb; border-bottom-color: #2563eb; }
+        .mistake-badge { background-color: #f43f5e; color: white; padding: 2px 6px; border-radius: 99px; font-size: 11px; margin-left: 5px; }
+    </style>
+</head>
+<body class="text-slate-800 pb-20">
+
+    <header class="bg-white shadow-sm border-b border-slate-200 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex flex-col md:flex-row justify-between items-center gap-4">
+                
+                <div class="flex items-center gap-3">
+                    <div class="bg-blue-600 text-white w-10 h-10 rounded-lg flex items-center justify-center shadow-md">
+                        <i class="fa-solid fa-brain text-xl"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold text-slate-800 leading-tight">Učebný trenažér IS</h1>
+                        <div class="text-xs font-semibold text-slate-500 mt-0.5" id="stats-text">
+                            Zodpovedané: 0/100 | Úspešnosť: 0%
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap gap-1 justify-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+                    <button onclick="setMode('training')" id="btn-training" class="nav-btn active px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2">
+                        <i class="fa-solid fa-pen-nib"></i> Tréning
+                    </button>
+                    <button onclick="setMode('study')" id="btn-study" class="nav-btn px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2">
+                        <i class="fa-solid fa-eye"></i> Len odpovede
+                    </button>
+                    <button onclick="setMode('mistakes')" id="btn-mistakes" class="nav-btn px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2">
+                        <i class="fa-solid fa-clock-rotate-left"></i> História chýb <span id="mistake-count" class="mistake-badge">0</span>
+                    </button>
+                </div>
+
+                <button onclick="resetProgres()" class="px-4 py-2 rounded-lg text-xs font-bold bg-white border border-slate-300 text-slate-500 hover:bg-slate-50 transition-colors uppercase tracking-wider">
+                    <i class="fa-solid fa-rotate-right mr-1"></i> Resetovať Progres
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div id="mistakes-header" class="hidden mb-8 p-6 bg-rose-50 border border-rose-200 rounded-2xl flex justify-between items-center">
+            <div>
+                <h2 class="text-rose-800 font-extrabold text-xl">Tvoje slabé miesta</h2>
+                <p class="text-rose-600 text-sm">Tu sú všetky otázky, v kterých si aspoň raz zaváhal. Tento zoznam ostáva aj po resete testu.</p>
+            </div>
+            <button onclick="clearMistakeHistory()" class="px-4 py-2 bg-rose-600 text-white rounded-lg text-sm font-bold shadow-lg shadow-rose-200 hover:bg-rose-700 transition-all">
+                <i class="fa-solid fa-trash-can mr-2"></i> Vymazať históriu chýb
+            </button>
+        </div>
+
+        <div id="quiz-container" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6"></div>
+    </main>
+
+    <script>
+        const quizData = [
+            // Blok 1: IS_IT_v_podniku
+            { q: "Co znamená pojem „regulační obvod“ v řízení systémů?", opts: [{t: "struktura síťového provozu", c: false}, {t: "proces digitalizace podniku", c: false}, {t: "mechanismus řízení se zpětnou vazbou", c: true}] },
+            { q: "Jaký termín označuje soubor vzájemně propojených komponent, které slouží k získávání, zpracování, uchovávání a předávání informací?", opts: [{t: "hardware", c: false}, {t: "programovací jazyk", c: false}, {t: "informační systém", c: true}] },
+            { q: "Jaká je hlavní role informačního systému?", opts: [{t: "pouze vykonávání operací", c: false}, {t: "pouze archivace dat", c: false}, {t: "podpora rozhodování a správa dat", c: true}] },
+            { q: "Co je TCO (Total Cost of Ownership)?", opts: [{t: "metoda měření návratnosti investic", c: false}, {t: "pouze náklady na hardware", c: false}, {t: "celkové náklady na vlastnictví IT, včetně údržby a provozu", c: true}] },
+            { q: "Která z následujících kategorií je součástí dimenzí tvorby informačních systémů?", opts: [{t: "zlepšení komunikace", c: true}, {t: "snížení kontroly a monitorování", c: false}, {t: "omezení inovací", c: false}] },
+            { q: "Jaký je základní rozdíl mezi daty a informacemi?", opts: [{t: "data jsou vždy subjektivní, informace objektivní", c: false}, {t: "data jsou interpretované fakty, informace ne", c: false}, {t: "informace mají kontext, zatímco data nikoliv", c: true}] },
+            { q: "Jaká je primární funkce strategického řízení?", opts: [{t: "řízení každodenních operací", c: false}, {t: "plánování dlouhodobých cílů organizace", c: true}, {t: "správa jednotlivých oddělení", c: false}] },
+            { q: "Jaké úrovně řízení v organizaci rozlišujeme podle informačního systému?", opts: [{t: "strategické, taktické, operativní", c: true}, {t: "strategické, vývojové, bezpečnostní", c: false}, {t: "operativní, technologické, implementační", c: false}] },
+            { q: "Co je hlavním cílem digitální transformace podniku?", opts: [{t: "zvýšení manuální práce", c: false}, {t: "omezení využívání IT v organizaci", c: false}, {t: "efektivní využití informačních technologií", c: true}] },
+            { q: "Co je hlavním rysem informační společnosti?", opts: [{t: "minimalizace práce s daty", c: false}, {t: "omezení digitalizace", c: false}, {t: "dominance informačních a komunikačních technologií (ICT)", c: true}] },
+            { q: "Jaká je klíčová charakteristika znalostí oproti informacím?", opts: [{t: "čistě objektivní povaha", c: false}, {t: "spojení informací se zkušenostmi a kritickým myšlením", c: true}, {t: "nezpracovaná fakta", c: false}] },
+            { q: "Který z přístupů hodnotí IS/IT podle zákaznické zkušenosti?", opts: [{t: "hodnocení podle uživatelů a zákazníků", c: true}, {t: "ROI a TCO", c: false}, {t: "operační přístupy", c: false}] },
+            { q: "Jaké klíčové složky patří do oblasti informačních technologií?", opts: [{t: "pouze data a lidé", c: false}, {t: "pouze software", c: false}, {t: "hardware, software, sítě, data, lidé, procesy", c: true}] },
+            { q: "Co zajišťuje BCP (Business Continuity Planning) v oblasti IS/IT?", opts: [{t: "minimalizaci investic do IS", c: false}, {t: "udržení provozu organizace v krizových situacích", c: true}, {t: "zvýšení bezpečnostních rizik", c: false}] },
+            { q: "Jaký je příklad pozitivní zpětné vazby v informačním systému?", opts: [{t: "aktivace klimatizace při zvýšení teploty", c: false}, {t: "rostoucí poptávka po produktu vede ke zvýšení výroby", c: true}, {t: "udržování rovnováhy systému", c: false}] },
+            { q: "Jaký je hlavní přínos negativní zpětné vazby v řízení IS?", opts: [{t: "udržování stability a korekce odchylek", c: true}, {t: "destabilizace systému", c: false}, {t: "podpora růstu systému", c: false}] },
+            { q: "Jakou roli hraje IS/IT v podpoře činnosti managementu?", opts: [{t: "snižuje přístup k externím informacím", c: false}, {t: "zvyšuje závislost na manuální práci", c: false}, {t: "zlepšuje rozhodovací proces", c: true}] },
+            { q: "Jaké jsou hlavní bezpečnostní hrozby spojené s IS/IT?", opts: [{t: "kybernetické útoky a úniky dat", c: true}, {t: "efektivnější komunikace", c: false}, {t: "zvýšená produktivita", c: false}] },
+            { q: "Co znamená GDPR v kontextu IS/IT?", opts: [{t: "ochrana osobních údajů a regulace zpracování dat", c: true}, {t: "nástroj pro zlepšení zákaznické zkušenosti", c: false}, {t: "optimalizace podnikových procesů", c: false}] },
+            { q: "Jaký přístup hodnotí přínos IS/IT pomocí analýzy nákladů a přínosů?", opts: [{t: "SWOT analýza", c: false}, {t: "IRR (Internal Rate of Return)", c: false}, {t: "ROI (Return on Investment)", c: true}] },
+            
+            // Blok 2: Plán_smlouva_rizeni
+            { q: "Jaké jsou moderní trendy v definici cílů projektu?", opts: [{t: "řízení projektu výhradně pomocí Ganttova diagramu", c: false}, {t: "použití OKR (Objectives and Key Results)", c: true}, {t: "pevné specifikace bez možnosti změn", c: false}] },
+            { q: "Co znamená metoda PERT?", opts: [{t: "Process Execution and Resource Tracking", c: false}, {t: "Planning and Estimation of Risk Targets", c: false}, {t: "Program Evaluation and Review Technique", c: true}] },
+            { q: "Co je hlavní výhodou agilních kontraktů?", opts: [{t: "umožňují pouze pevnou cenu projektu", c: false}, {t: "fixují veškeré požadavky na začátku projektu", c: false}, {t: "poskytují flexibilitu při změnách požadavků", c: true}] },
+            { q: "Jaká je hlavní výhoda BQA (Balanced Quotation Analysis)?", opts: [{t: "zajišťuje výhradní výběr nejlevnější nabídky", c: false}, {t: "zajišťuje férovou soutěž mezi dodavateli", c: true}, {t: "omezí počet dodavatelů na jednoho preferovaného", c: false}] },
+            { q: "Jaké jsou hlavní etapy realizace projektu IS?", opts: [{t: "pouze nasazení hotového řešení", c: false}, {t: "převody dat, náběh nového systému, testování", c: true}, {t: "pouze výběr technologické platformy", c: false}] },
+            { q: "Jaké jsou klíčové faktory při hodnocení nabídek dodavatelů?", opts: [{t: "jen reference dodavatele", c: false}, {t: "jen cena", c: false}, {t: "cena, kvalita řešení, dodací lhůta", c: true}] },
+            { q: "Jaké jsou hlavní rizikové faktory v IT projektech?", opts: [{t: "pouze nesprávně zvolená technologie", c: false}, {t: "pouze nízká cena dodavatele", c: false}, {t: "neúplná definice cílů, podcenění převodu dat", c: true}] },
+            { q: "Co je hlavním výstupem plánování v projektech IS?", opts: [{t: "projektový prováděcí plán", c: true}, {t: "požadavky na hardware", c: false}, {t: "smlouva s dodavatelem", c: false}] },
+            { q: "Jaký je hlavní účel projektového plánu v IS projektech?", opts: [{t: "pouze vytvoření rozpočtu na projekt", c: false}, {t: "pouze alokace lidských zdrojů", c: false}, {t: "stanovení konkrétních cílů projektu a způsobu jejich dosažení", c: true}] },
+            { q: "Jaká je hlavní metoda pro hodnocení nabídek?", opts: [{t: "BQA (Balanced Quotation Analysis)", c: true}, {t: "ABC analýza", c: false}, {t: "SWOT analýza", c: false}] },
+            { q: "Jaký je hlavní účel smlouvy mezi zadavatelem a dodavatelem?", opts: [{t: "sloužit pouze jako formální dokument", c: false}, {t: "pouze stanovit cenu projektu", c: false}, {t: "definovat požadované funkce, termíny a záruky", c: true}] },
+            { q: "Jaké jsou základní fáze života kontraktu?", opts: [{t: "administrace, monitorování a optimalizace", c: true}, {t: "pouze uzavření smlouvy", c: false}, {t: "pouze kontrola fakturace", c: false}] },
+            { q: "Jaký je hlavní účel řízení rizik projektu?", opts: [{t: "omezení negativních důsledků rizik", c: true}, {t: "zvýšení nákladů projektu", c: false}, {t: "vytvoření právního dokumentu", c: false}] },
+            { q: "Který faktor NENÍ součástí předpokladů zahájení projektu IS?", opts: [{t: "stanovení KPI", c: true}, {t: "výběr dodavatele", c: false}, {t: "školení uživatelů", c: false}] },
+            { q: "Jaké typy kontraktů se používají v IS projektech?", opts: [{t: "kombinace interních a externích", c: true}, {t: "pouze externí", c: false}, {t: "pouze interní", c: false}] },
+            { q: "Co je součástí řízení a koordinace projektu?", opts: [{t: "sledování kvality, komunikace, řízení změn", c: true}, {t: "pouze řízení financí", c: false}, {t: "pouze vypracování reportů", c: false}] },
+            { q: "Jaký typ ceny je v IS projektech často odmítán dodavateli?", opts: [{t: "cena podle hodinové sazby", c: false}, {t: "pevná cena", c: true}, {t: "proměnná cena", c: false}] },
+            { q: "Který z následujících přístupů je součástí agilního řízení vývoje?", opts: [{t: "fixní plán a harmonogram", c: false}, {t: "iterativní přístup a sprints", c: true}, {t: "waterfall model", c: false}] },
+            { q: "Jaká metoda se používá pro výpočet kritické cesty?", opts: [{t: "ROI analýza", c: false}, {t: "CPM (Critical Path Method)", c: true}, {t: "SWOT analýza", c: false}] },
+            { q: "Jaká je hlavní metoda pro plánování a alokaci zdrojů v projektu?", opts: [{t: "pouze intuice projektového manažera", c: false}, {t: "podrobný rozpis prací a harmonogram", c: true}, {t: "pouze automatizované nástroje", c: false}] },
+            
+            // Blok 3: Studie_proveditelnosti
+            { q: "Co je jedním z klíčových faktorů při hodnocení ekonomické proveditelnosti v rámci studie IS?", opts: [{t: "posouzení nákladů na implementaci a očekávaných přínosů", c: true}, {t: "zajištění souladu s právními předpisy", c: false}, {t: "zajištění technologické inovace", c: false}] },
+            { q: "Kdo by měl být hlavním účastníkem procesu studie proveditelnosti projektu IS?", opts: [{t: "pouze IT odborníci", c: false}, {t: "pouze projektoví manažeři", c: false}, {t: "zástupci všech klíčových zainteresovaných stran (IT, management, uživatelé)", c: true}] },
+            { q: "Jaký význam má SWOT analýza při studii proveditelnosti projektu IS?", opts: [{t: "SWOT analýza identifikuje silné a slabé stránky, příležitosti a hrozby projektu", c: true}, {t: "SWOT analýza slouží k definici rizik v projektu", c: false}, {t: "SWOT analýza pomáhá zhodnotit technologické trendy", c: false}] },
+            { q: "Jaký je vztah mezi studií proveditelnosti a návrhem systémové architektury IS?", opts: [{t: "návrh systémové architektury je prováděn až po ukončení studie proveditelnosti", c: false}, {t: "studie proveditelnosti určuje návrh systémové architektury", c: false}, {t: "návrh systémové architektury je součástí studie proveditelnosti", c: true}] },
+            { q: "Jaký je vztah mezi studií proveditelnosti a detailním projektovým plánem IS?", opts: [{t: "studie proveditelnosti slouží k ověření realizovatelnosti, projektový plán k detailnímu řízení", c: true}, {t: "studie proveditelnosti je podrobnějším rozpracováním projektového plánu", c: false}, {t: "studie proveditelnosti je stejný dokument jako projektový plán", c: false}] },
+            { q: "Co by měla obsahovat studie proveditelnosti pro projekt IS?", opts: [{t: "analýzu rizik, nákladů a přínosů", c: true}, {t: "pouze časový plán projektu", c: false}, {t: "definici konkrétních technických řešení", c: false}] },
+            { q: "Co je to \"návrh změny\" v rámci studie proveditelnosti?", opts: [{t: "návrh nového softwarového nástroje", c: false}, {t: "návrh jak změnit stávající procesy pro implementaci nového IS", c: true}, {t: "návrh nových funkčních požadavků pro systém", c: false}] },
+            { q: "Co znamená termín \"nelineární růst nákladů\" v souvislosti s projektem IS?", opts: [{t: "že náklady zůstávají konstantní bez ohledu na měřítko projektu", c: false}, {t: "že náklady rostou postupně, snižují se s časem", c: false}, {t: "že náklady rostou velmi rychle s rostoucím počtem uživatelů nebo komplexností systému", c: true}] },
+            { q: "Jaký je rozdíl mezi \"provozními\" a \"investičními\" náklady v rámci studie proveditelnosti?", opts: [{t: "není mezi nimi žádný rozdíl", c: false}, {t: "investiční náklady se vztahují na školení zaměstnanců, provozní na hardware", c: false}, {t: "investiční náklady jsou jednorázové, provozní jsou dlouhodobé", c: true}] },
+            { q: "Co je součástí analýzy organizační proveditelnosti studie IS?", opts: [{t: "detailní výběr konkrétního softwarového řešení", c: false}, {t: "stanovení konkrétního časového rámce pro projekt", c: false}, {t: "zhodnocení, zda organizace disponuje dostatečnými kapacitami pro projekt", c: true}] },
+            { q: "Jaký význam má analýza přínosů v rámci studie proveditelnosti projektu IS?", opts: [{t: "slouží k určení hodnoty systému pro koncové uživatele", c: false}, {t: "slouží k hodnocení kvalitativních aspektů návrhu systému", c: false}, {t: "slouží k analýze potenciálních úspor a zvýšení efektivity po implementaci IS", c: true}] },
+            { q: "Co je cílem studie proveditelnosti projektu IS?", opts: [{t: "rozhodnout o technologii, která bude použita", c: false}, {t: "analyzovat ekonomickou, technickou a organizační proveditelnost projektu", c: true}, {t: "definovat požadavky uživatelů systému", c: false}] },
+            { q: "Co je jedním z klíčových faktorů pro určení organizační proveditelnosti?", opts: [{t: "vyhodnocení nákladů na hardware", c: false}, {t: "analýza nákladů na marketing", c: false}, {t: "posouzení připravenosti organizace pro změny spojené s implementací IS", c: true}] },
+            { q: "Kdy je studie proveditelnosti nejvíce relevantní pro projekt IS?", opts: [{t: "před samotným zahájením implementace systému", c: true}, {t: "po dokončení implementace", c: false}, {t: "během implementace systému", c: false}] },
+            { q: "Co je jedním z hlavních cílů hodnocení technické proveditelnosti?", opts: [{t: "výběr softwarového nástroje pro analýzu nákladů", c: false}, {t: "zajištění souladu s právními normami", c: false}, {t: "posouzení, zda je možné technologicky realizovat požadavky projektu", c: true}] },
+            { q: "Co znamená pojem \"posouzení návratnosti investice\" v rámci studie proveditelnosti?", opts: [{t: "analýza, jaký bude přínos pro samotný tým implementace", c: false}, {t: "analýza právních nároků na vyplacení investice", c: false}, {t: "analýza, jak rychle se projekt vyplatí na základě očekávaných přínosů", c: true}] },
+            { q: "Jaká je hlavní výhoda provedení studie proveditelnosti projektu IS?", opts: [{t: "vytvoření přesného časového plánu", c: false}, {t: "zajištění dostatečné připravenosti pro realizaci projektu", c: true}, {t: "určení nejlevnějšího řešení", c: false}] },
+            { q: "Co zahrnuje analýza provozních nákladů v rámci studie proveditelnosti projektu IS?", opts: [{t: "pouze náklady na hardware", c: false}, {t: "pouze náklady na platy pracovníků", c: false}, {t: "všechny náklady spojené s dlouhodobým provozem systému", c: true}] },
+            { q: "Co znamená pojem \"technická proveditelnost\" v kontextu studie proveditelnosti IS?", opts: [{t: "odhad celkových nákladů na projekt", c: false}, {t: "analýzu kompatibility hardwaru a softwaru pro daný projekt", c: true}, {t: "definici požadavků na školení uživatelů", c: false}] },
+            { q: "Jaký je primární účel analýzy rizik v rámci studie proveditelnosti projektu IS?", opts: [{t: "rozhodnout o výběru implementačního týmu", c: false}, {t: "identifikovat možné problémy a stanovit způsoby jejich minimalizace", c: true}, {t: "vytvořit podrobný plán školení pro uživatele", c: false}] },
+            
+            // Blok 4: Tím, komunikácia, vedenie
+            { q: "Co patří mezi hlavní činnosti vedoucího projektu?", opts: [{t: "omezování komunikace mezi členy týmu", c: false}, {t: "řízení realizace postupu prací", c: true}, {t: "pouze schvalování rozpočtu", c: false}] },
+            { q: "Jaký faktor ovlivňuje styl vedení projektového týmu?", opts: [{t: "pouze délka projektu", c: false}, {t: "pouze dostupnost technologií", c: false}, {t: "vnitrofiremní kultura a osobnost vedoucího", c: true}] },
+            { q: "Jaká je hlavní zodpovědnost vedoucího projektu IS u odběratele?", opts: [{t: "omezování interakce s uživateli", c: false}, {t: "pouze technické testování systému", c: false}, {t: "projednání souladu cílů projektu s vedením", c: true}] },
+            { q: "Jaký styl vedení je nejčastěji využíván při krizovém řízení projektu?", opts: [{t: "demokratický", c: false}, {t: "autoritativní", c: true}, {t: "technokratický", c: false}] },
+            { q: "Který faktor nepatří mezi klíčové vlastnosti člena týmu projektu IS?", opts: [{t: "schopnost týmové spolupráce", c: false}, {t: "ignorování zpětné vazby", c: true}, {t: "technická odbornost", c: false}] },
+            { q: "Co je účelem pravidelných týmových meetingů?", opts: [{t: "zajištění jasné a srozumitelné komunikace", c: true}, {t: "omezení přístupu k informacím", c: false}, {t: "zvýšení byrokracie projektu", c: false}] },
+            { q: "Jaký je hlavní úkol projektového manažera?", opts: [{t: "pouze řídit finance projektu", c: false}, {t: "koordinovat práci projektového týmu a zajistit splnění cílů", c: true}, {t: "vybírat členy týmu bez ohledu na jejich schopnosti", c: false}] },
+            { q: "Jaká je výhoda hybridního přístupu v projektovém řízení?", opts: [{t: "kombinuje agilní a tradiční řízení", c: true}, {t: "omezuje flexibilitu týmu", c: false}, {t: "zvyšuje počet administrativních úkonů", c: false}] },
+            { q: "Jaká je hlavní zodpovědnost řídicího výboru (dozoru)?", opts: [{t: "pouze technické testování systému", c: false}, {t: "omezení komunikace mezi týmy", c: false}, {t: "kontrola pokroku projektu a řízení rizik", c: true}] },
+            { q: "Jaká technika se používá k hledání variant řešení v projektovém týmu?", opts: [{t: "omezení diskuze v týmu", c: false}, {t: "brainstorming", c: true}, {t: "striktní rozhodování vedoucího", c: false}] },
+            { q: "Jaký je hlavní účel hodnocení a zpětné vazby v týmu?", opts: [{t: "pouze formální administrativa", c: false}, {t: "omezení odpovědnosti členů týmu", c: false}, {t: "zlepšení výkonu týmu a jednotlivců", c: true}] },
+            { q: "Co je hlavním účelem řízení změn v projektu?", opts: [{t: "omezení flexibility týmu", c: false}, {t: "zvýšení nákladů projektu", c: false}, {t: "překonání odporu organizace k novým řešením", c: true}] },
+            { q: "Který faktor je klíčový při sestavování projektového týmu?", opts: [{t: "pouze jejich dostupnost", c: false}, {t: "dovednosti, zkušenosti a kompetence členů", c: true}, {t: "náhodný výběr členů", c: false}] },
+            { q: "Jaká je hlavní výhoda maticové projektové struktury?", opts: [{t: "lepší koordinace mezi funkcemi a projekty", c: true}, {t: "omezení komunikace mezi odděleními", c: false}, {t: "větší hierarchická rigidita", c: false}] },
+            { q: "Jaká je hlavní role expertního týmu v projektu?", opts: [{t: "omezování vlivu vedoucího projektu", c: false}, {t: "pouze schvalování rozpočtu", c: false}, {t: "poskytování odborných znalostí pro projekt", c: true}] },
+            { q: "Co je hlavním cílem týmového managementu projektu?", opts: [{t: "zaměřit se pouze na technické aspekty projektu", c: false}, {t: "efektivně dosáhnout cílů projektu", c: true}, {t: "zvýšit počet členů týmu", c: false}] },
+            { q: "Jaká je typická vlastnost vedoucího projektu IS?", opts: [{t: "nezájem o profesní růst týmu", c: false}, {t: "omezená komunikace s vedením", c: false}, {t: "efektivní koordinátor diskuzí a porad", c: true}] },
+            { q: "Co je výhodou demokratického stylu vedení projektového týmu?", opts: [{t: "omezuje kreativitu členů týmu", c: false}, {t: "zvyšuje motivaci a inovativnost týmu", c: true}, {t: "snižuje odpovědnost jednotlivých členů", c: false}] },
+            { q: "Která moc není typická pro vedoucího projektu IS?", opts: [{t: "moc nad marketingem společnosti", c: true}, {t: "moc odbornosti", c: false}, {t: "moc odměn", c: false}] },
+            { q: "Která z těchto činností není součástí týmové komunikace?", opts: [{t: "rychlá a transparentní výměna informací", c: false}, {t: "dokumentace klíčových rozhodnutí", c: false}, {t: "zatajování problémů před vedením", c: true}] },
+            
+            // Blok 5: Metodiky a rámce
+            { q: "Jak se ve Scrum metodice nazývá časově ohraničený cyklus práce?", opts: [{t: "Iterace", c: false}, {t: "Sprint", c: true}, {t: "Stage", c: false}] },
+            { q: "Co je hlavním rysem Extreme Programming (XP)?", opts: [{t: "Vysoká formalita a byrokracie", c: false}, {t: "Testování až po implementaci", c: false}, {t: "Párové programování a TDD", c: true}] },
+            { q: "Jaký je cíl Lean Software Development?", opts: [{t: "Upřednostnění plánování před výsledky", c: false}, {t: "Maximalizace dokumentace", c: false}, {t: "Eliminace plýtvání a kontinuální zlepšování", c: true}] },
+            { q: "Jaký je základní princip agilních metod?", opts: [{t: "Odsunutí zákazníka až na konec projektu", c: false}, {t: "Rigidní plánování bez zpětné vazby", c: false}, {t: "Iterace a flexibilita vůči změnám", c: true}] },
+            { q: "Co umožňuje prototypování v raných fázích vývoje?", opts: [{t: "Ignorování uživatelských požadavků", c: false}, {t: "Lepší porozumění potřebám uživatelů", c: true}, {t: "Omezení zpětné vazby", c: false}] },
+            { q: "Jaký je hlavní rozdíl mezi vodopádovým modelem a V-modelem?", opts: [{t: "V-model zahrnuje odpovídající testovací fáze", c: true}, {t: "Vodopádový model je iterativní", c: false}, {t: "V-model neobsahuje fázi testování", c: false}] },
+            { q: "Jaká agilní metoda je založena na lidském přístupu a přizpůsobení se velikosti týmu?", opts: [{t: "Crystal", c: true}, {t: "Kanban", c: false}, {t: "DevOps", c: false}] },
+            { q: "Co je hlavní nevýhodou vodopádového modelu?", opts: [{t: "Přemíra flexibility", c: false}, {t: "Nedostatek dokumentace", c: false}, {t: "Obtížná zpětná vazba a změny ve fázích", c: true}] },
+            { q: "Kdo určuje priority ve Scrum týmu?", opts: [{t: "Scrum Master", c: false}, {t: "Product Owner", c: true}, {t: "Vývojový tým", c: false}] },
+            { q: "Jaký typ projektu je vhodný pro V-model?", opts: [{t: "Experimentální vývoj bez dokumentace", c: false}, {t: "Startup s neustále se měnícími požadavky", c: false}, {t: "Kritické systémy s důrazem na testování", c: true}] },
+            { q: "Co je hlavním cílem metod vývoje softwaru?", opts: [{t: "Zajistit rychlé vydání bez ohledu na kvalitu", c: false}, {t: "Poskytnout strukturovaný přístup k návrhu, vývoji a testování softwaru", c: true}, {t: "Omezit zapojení zákazníka do projektu", c: false}] },
+            { q: "Co je charakteristické pro vodopádový model?", opts: [{t: "Paralelní vývoj a testování", c: false}, {t: "Iterativní cykly s častou zpětnou vazbou", c: false}, {t: "Striktní sekvenční fáze bez návratu zpět", c: true}] },
+            { q: "Jaký je cíl prototypování?", opts: [{t: "Omezit komunikaci se zákazníkem", c: false}, {t: "Vynutit dokumentační proces", c: false}, {t: "Vytvořit rychlý návrh a testovat funkce", c: true}] },
+            { q: "Jaký je hlavní přínos DevOps?", opts: [{t: "Automatizace a kontinuální nasazování", c: true}, {t: "Oddělení vývoje a provozu", c: false}, {t: "Dlouhé vydávací cykly", c: false}] },
+            { q: "Pro jaký typ projektů je spirálový model vhodný?", opts: [{t: "Projekty s vysokými nároky na řízení rizik", c: true}, {t: "Rutinní údržbu systému", c: false}, {t: "Malé statické projekty", c: false}] },
+            { q: "Kdy je vodopádový model nejvhodnější?", opts: [{t: "Pro experimentální projekty", c: false}, {t: "Když jsou požadavky stabilní a dobře definované", c: true}, {t: "Když jsou požadavky nejasné", c: false}] },
+            { q: "Co je hlavní přínos spirálového modelu?", opts: [{t: "Nevyžaduje plánování", c: false}, {t: "Ignoruje zpětnou vazbu", c: false}, {t: "Vysoká flexibilita a řízení rizik", c: true}] },
+            { q: "Jaký princip zdůrazňuje metoda Feature Driven Development (FDD)?", opts: [{t: "Vývoj podle konkrétních funkcí", c: true}, {t: "Vývoj podle technologií", c: false}, {t: "Vývoj bez plánu", c: false}] },
+            { q: "Který přístup využívá modelování pomocí UML?", opts: [{t: "Rational Unified Process (RUP)", c: true}, {t: "Kanban", c: false}, {t: "Scrum", c: false}] },
+            { q: "Jaký je hlavní princip Kanban metodiky?", opts: [{t: "Dlouhé plánovací fáze", c: false}, {t: "Vizualizace workflow a omezení rozpracovanosti", c: true}, {t: "Zaměření na dokumentaci", c: false}] }
+        ];
+
+        let currentMode = 'training';
+        let userAnswers = {}; 
+        let persistentMistakes = new Set(); 
+        let correctCount = 0;
+
+        function loadState() {
+            const savedState = localStorage.getItem('smart_is_quiz_v3');
+            if (savedState) {
+                const state = JSON.parse(savedState);
+                userAnswers = state.userAnswers || {};
+                persistentMistakes = new Set(state.mistakes || []);
+                correctCount = state.correctCount || 0;
+            }
+            document.getElementById('mistake-count').innerText = persistentMistakes.size;
+        }
+
+        function saveState() {
+            const state = {
+                userAnswers: userAnswers,
+                mistakes: Array.from(persistentMistakes),
+                correctCount: correctCount
+            };
+            localStorage.setItem('smart_is_quiz_v3', JSON.stringify(state));
+        }
+
+        function renderQuiz() {
+            const container = document.getElementById('quiz-container');
+            const mistakesHeader = document.getElementById('mistakes-header');
+            container.innerHTML = '';
+            
+            let questionsToRender = 0;
+            if (currentMode === 'mistakes') mistakesHeader.classList.remove('hidden');
+            else mistakesHeader.classList.add('hidden');
+
+            quizData.forEach((item, index) => {
+                if (currentMode === 'mistakes' && !persistentMistakes.has(index)) return;
+                questionsToRender++;
+
+                const card = document.createElement('div');
+                card.className = "bg-white rounded-2xl shadow-sm border border-slate-200 flex flex-col";
+                
+                let html = `<div class="p-5 border-b border-slate-100 flex-grow">
+                    <div class="flex items-start gap-3 mb-4">
+                        <div class="bg-blue-100 text-blue-600 w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs shrink-0">${index + 1}</div>
+                        <h3 class="font-bold text-slate-800 text-[14px] leading-snug pt-1">${item.q}</h3>
+                    </div><div class="flex flex-col gap-2">`;
+
+                item.opts.forEach((opt, optIndex) => {
+                    let sClass = 'opt-default';
+                    let icon = '';
+                    let action = `onclick="answerQuestion(${index}, ${optIndex})"`;
+
+                    if (currentMode === 'study') {
+                        sClass = opt.c ? "opt-correct" : "opt-disabled";
+                        icon = opt.c ? '<i class="fa-solid fa-check ml-auto text-emerald-500"></i>' : '';
+                        action = '';
+                    } else if (userAnswers[index] !== undefined) {
+                        action = '';
+                        if (userAnswers[index] === optIndex) {
+                            sClass = opt.c ? "opt-correct" : "opt-wrong-user";
+                            icon = opt.c ? '<i class="fa-solid fa-check ml-auto text-emerald-500"></i>' : '<i class="fa-solid fa-xmark ml-auto text-rose-500"></i>';
+                        } else if (opt.c) {
+                            sClass = "opt-correct opacity-60"; 
+                            icon = '<i class="fa-solid fa-check ml-auto text-emerald-500"></i>';
+                        } else sClass = "opt-disabled";
+                    }
+
+                    html += `<div ${action} class="flex items-center p-3 rounded-xl border transition-all ${sClass}">
+                        <div class="option-letter shadow-sm">${['A','B','C'][optIndex]}</div>
+                        <span class="text-sm font-medium leading-tight">${opt.t}</span>${icon}
+                    </div>`;
+                });
+                card.innerHTML = html + `</div></div>`;
+                container.appendChild(card);
+            });
+
+            if (currentMode === 'mistakes' && questionsToRender === 0) {
+                container.innerHTML = `<div class="col-span-full text-center py-20 text-slate-400"><i class="fa-solid fa-shield-heart text-6xl mb-4 block opacity-20"></i>História chýb je čistá.</div>`;
+            }
+            updateStats();
+        }
+
+        window.answerQuestion = function(qIndex, optIndex) {
+            userAnswers[qIndex] = optIndex;
+            if (quizData[qIndex].opts[optIndex].c) correctCount++;
+            else {
+                persistentMistakes.add(qIndex);
+                document.getElementById('mistake-count').innerText = persistentMistakes.size;
+            }
+            saveState();
+            renderQuiz();
+        }
+
+        window.setMode = function(mode) {
+            currentMode = mode;
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(`btn-${mode}`).classList.add('active');
+            renderQuiz();
+        }
+
+        window.resetProgres = function() {
+            if(confirm("Toto vymaže len tvoje aktuálne zakliknuté odpovede, aby si mohol začať test znova. LOG CHÝB OSTANE ZACHOVANÝ. Chceš pokračovať?")) {
+                userAnswers = {};
+                correctCount = 0;
+                saveState();
+                renderQuiz();
+            }
+        }
+
+        window.clearMistakeHistory = function() {
+            if(confirm("Naozaj chceš vymazať permanentnú históriu chýb? Urob to, až keď sa cítiš v týchto témach istý.")) {
+                persistentMistakes.clear();
+                document.getElementById('mistake-count').innerText = 0;
+                saveState();
+                renderQuiz();
+            }
+        }
+
+        function updateStats() {
+            const total = quizData.length;
+            const answered = Object.keys(userAnswers).length;
+            const percent = answered > 0 ? Math.round((correctCount / answered) * 100) : 0;
+            document.getElementById('stats-text').innerText = `Zodpovedané: ${answered}/${total} | Úspešnosť: ${percent}%`;
+        }
+
+        loadState();
+        renderQuiz();
+    </script>
+</body>
+</html>
